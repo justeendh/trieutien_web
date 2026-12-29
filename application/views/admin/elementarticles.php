@@ -26,7 +26,7 @@
             <form action="admin/manage/elements-module-<?php echo $moduleID; ?>" accept-charset="UTF-8" method="get" >
             
             	<?php 
-					$queryDuAn = $this->db->query("SELECT * FROM hd_groups where ID_MODULE ='".$moduleID."' ORDER BY SORT_INDEX");
+					$queryDuAn = $this->db->query("SELECT * FROM hd_groups where ID_MODULE = ? ORDER BY SORT_INDEX", array($moduleID));
 					$dataCat = $queryDuAn->result();
 				?>
 				<table class="table table-borderless middle-verticle" style="margin-bottom: 0; margin-top: 0;">
@@ -51,7 +51,7 @@
 						<th class="text-left text-nowrap" style="padding-left: 0;">
 							<label>Tìm kiếm <?php echo $moduleName; ?></label>
 							<div class="input-group">
-								<input type="text" class="form-control form-control-lg" name="searchq" value="<?php echo $this->input->get('searchq'); ?>" placeholder="Nhập từ khoá tìm kiếm <?php echo $moduleName; ?>.." />
+								<input type="text" class="form-control form-control-lg" name="searchq" value="<?php echo html_escape($this->input->get('searchq')); ?>" placeholder="Nhập từ khoá tìm kiếm <?php echo $moduleName; ?>.." />
 								<div class="input-group-btn">
 									<button type="submit" class="btn btn-warning btn-lg">
 										<i class="fa fa-search"></i><span class="hidden-xs hidden-sm" style="display: inline !important;">&nbsp;&nbsp;Tìm kiếm</span>

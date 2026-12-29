@@ -1,6 +1,6 @@
 <?php 
-	if(get_cookie("language") == "en") { require 'lang-en.php'; $langQuery = 'En-US'; }
-	else { require 'lang-vi.php'; $langQuery = 'Vi-VN'; }
+	if(get_cookie("language") == "en") { require __DIR__.'/lang-en.php'; $langQuery = 'En-US'; }
+	else { require __DIR__.'/lang-vi.php'; $langQuery = 'Vi-VN'; }
 ?>
 <style>
 	.project-highlight .highlight-project-info > h4 {
@@ -39,7 +39,7 @@
 							<a href="images-detail-image/<?php echo $moduleID; ?>-viewdetail-<?php echo $row->ID ?>"
 							 title="<?php echo $row->NAME_IMG ?>" class="pos-relative">
 								<div class="imgsamesize-article">
-									<img src="thumbnail/img?imageurl=<?php echo default_value($row->IMAGE_URL, 'img/no-image.jpg'); ?>&width=500" alt="<?php echo $row->NAME_IMG ?>">
+									<img loading="lazy" src="thumbnail/img?imageurl=<?php echo default_value($row->IMAGE_URL, 'img/no-image.jpg'); ?>&width=500" alt="<?php echo $row->NAME_IMG ?>">
 								</div>
 								<div class="highlight-project-info">
 									<h4 class="text-center"><?php echo $row->NAME_IMG ?></h4>

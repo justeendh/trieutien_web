@@ -1,6 +1,6 @@
 <?php 
-	if(get_cookie("language") == "en") { require 'lang-en.php'; $langQuery = 'En-US'; }
-	else { require 'lang-vi.php'; $langQuery = 'Vi-VN'; }
+	if(get_cookie("language") == "en") { require __DIR__.'/lang-en.php'; $langQuery = 'En-US'; }
+	else { require __DIR__.'/lang-vi.php'; $langQuery = 'Vi-VN'; }
 ?>
 
 <style>
@@ -43,7 +43,7 @@
 				<?php  foreach ($queryProjects as $row) { ?>
 				<div class="col-xs-12 col-sm-6 col-md-3 construc-item">
 					<a class="image-link" href="detail-project/du-an/<?php echo friendlyName($row->NAME_PRJ); ?>-viewpost-<?php echo $row->ID_PRJ ?>" title="<?php echo $row->NAME_PRJ ?>">
-						<img class="img-c-two2" src="thumbnail/img?imageurl=<?php echo default_value($row->IMAGE_PRJ, 'img/no-image.jpg'); ?>&width=500" alt="<?php echo $row->NAME_PRJ ?>">
+						<img loading="lazy" class="img-c-two2" src="thumbnail/img?imageurl=<?php echo default_value($row->IMAGE_PRJ, 'img/no-image.jpg'); ?>&width=500" alt="<?php echo $row->NAME_PRJ ?>">
 						<div class="fdw-background2">
 							<div class="detail-btn"><?php echo $language_dict['viewDetail'] ?></div>
 						</div>

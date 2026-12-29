@@ -41,6 +41,9 @@
 		
 		public function loadinput_entry()
         {
+			// Without these a form redisplayed after a validation error would lose its record
+			foreach(array('ID_PRJ', 'DATE_CREATED', 'USER_CREATED') as $field)
+				if(isset($_POST[$field])) $this->$field = $_POST[$field];
 			$this->ID_MODULE = $_POST['ID_MODULE'];
 			if(isset($_POST['GROUP_ID'])) $this->GROUP_ID = $_POST['GROUP_ID'];
 			else unset($this->GROUP_ID);

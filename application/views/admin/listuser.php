@@ -23,7 +23,7 @@
 						<th class="text-left text-nowrap" style="padding-left: 0;">
 							<label>Tìm kiếm người dùng</label>
 							<div class="input-group">
-								<input type="text" class="form-control form-control-lg" name="searchq" value="<?php echo $this->input->get('searchq'); ?>" placeholder="Nhập từ khoá tìm kiếm.." />
+								<input type="text" class="form-control form-control-lg" name="searchq" value="<?php echo html_escape($this->input->get('searchq')); ?>" placeholder="Nhập từ khoá tìm kiếm.." />
 								<div class="input-group-btn">
 									<button type="submit" class="btn btn-warning btn-lg">
 										<i class="fa fa-search"></i><span class="hidden-xs hidden-sm" style="display: inline !important;">&nbsp;&nbsp;Tìm kiếm</span>

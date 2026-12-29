@@ -25,9 +25,9 @@ $config = array();
 /*============================ Enable PHP Connector HERE ==============================*/
 // https://docs.ckeditor.com/ckfinder/ckfinder3-php/configuration.html#configuration_options_authentication
 
-$config['authentication'] = function () {
-    return true;
-};
+// Only admins logged in to the admin panel; see admin_session.php.
+require_once __DIR__ . '/admin_session.php';
+$config['authentication'] = 'ckfinder_is_admin';
 
 /*============================ License Key ============================================*/
 // https://docs.ckeditor.com/ckfinder/ckfinder3-php/configuration.html#configuration_options_licenseKey

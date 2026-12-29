@@ -1,6 +1,6 @@
 <?php
-	if(get_cookie("language") == "en") { require 'lang-en.php'; $langQuery = 'En-US'; }
-	else { require 'lang-vi.php'; $langQuery = 'Vi-VN'; }
+	if(get_cookie("language") == "en") { require __DIR__.'/lang-en.php'; $langQuery = 'En-US'; }
+	else { require __DIR__.'/lang-vi.php'; $langQuery = 'Vi-VN'; }
 ?>
 
 <link rel="stylesheet" href="css/jquery.bxslider.css">
@@ -10,7 +10,7 @@
 <div class="slider-section">
 	<div class="owl-home-carousel">
 		<?php 
-			$querySlide = $this->db->query("SELECT * FROM hd_images where ID_MODULE ='homeslide'  AND LANGUAGE = '".$langQuery."'  and VISIBLE_IMG = 1 ORDER BY SORT_INDEX");
+			$querySlide = $this->db->query("SELECT * FROM hd_images where ID_MODULE ='homeslide'  AND LANGUAGE = ?  and VISIBLE_IMG = 1 ORDER BY SORT_INDEX", array($langQuery));
 			foreach ($querySlide->result() as $row)
 			{
 		?>
@@ -51,11 +51,11 @@
 	<div class="container">
 		<div class="row">
 			<?php 
-				$queryService = $this->db->query("SELECT * FROM hd_articles where ID_MODULE ='dichvucongty' AND LANGUAGE = '".$langQuery."' AND VISIBLE_AR = 1 ORDER BY SORT_INDEX");
+				$queryService = $this->db->query("SELECT * FROM hd_articles where ID_MODULE ='dichvucongty' AND LANGUAGE = ? AND VISIBLE_AR = 1 ORDER BY SORT_INDEX", array($langQuery));
 				foreach ($queryService->result() as $row)
 				{
 			?>
-			<div class="col-md-6 service-item">
+			<div class="col-md-4 service-item">
 				<a href="javascript:void(0);" class="flex-container">
 					<div class="flex-item service-icon">						
 						<div><img alt="<?php echo trim($row->NAME_AR); ?>" src="<?php echo trim($row->IMAGE_AR); ?>" /></div>
@@ -77,12 +77,11 @@
 
 
 <?php 
-	$queryDuAn = $this->db->query("SELECT * FROM hd_groups where ID_MODULE ='duan' AND LANGUAGE = '".$langQuery."' and VISIBLE_GR = 1 ORDER BY SORT_INDEX");
+	$queryDuAn = $this->db->query("SELECT * FROM hd_groups where ID_MODULE ='duan' AND LANGUAGE = ? and VISIBLE_GR = 1 ORDER BY SORT_INDEX", array($langQuery));
 	foreach ($queryDuAn->result() as $row)
 	{
 		$queryProjects = $this->db->query("SELECT * FROM hd_projects 
-						WHERE ID_MODULE ='duan'   AND LANGUAGE = '".$langQuery."'  AND GROUP_ID = ".$row->ID_GR
-					  ." AND VISIBLE_PRJ = 1 ORDER BY PRIORITY DESC, DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT 8 ");
+						WHERE ID_MODULE ='duan'   AND LANGUAGE = ?  AND GROUP_ID = ? AND VISIBLE_PRJ = 1 ORDER BY PRIORITY DESC, DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT 8", array($langQuery, (int) $row->ID_GR));
 		if( $queryProjects->num_rows() > 0){
 	?>
 		<div class="newsitem-block">
@@ -93,7 +92,7 @@
 					<div class="construc-item">
 						<a class="image-link" href="detail-project/du-an/<?php echo friendlyName($rowPrj->NAME_PRJ); ?>-viewpost-<?php echo $rowPrj->ID_PRJ ?>"
 							title="<?php echo $rowPrj->NAME_PRJ ?>">
-							<img class="img-c-two2" src="thumbnail/img?imageurl=<?php echo default_value($rowPrj->IMAGE_PRJ, 'img/no-image.jpg'); ?>&width=500" alt="<?php echo $rowPrj->NAME_PRJ ?>">
+							<img loading="lazy" class="img-c-two2" src="thumbnail/img?imageurl=<?php echo default_value($rowPrj->IMAGE_PRJ, 'img/no-image.jpg'); ?>&width=720" alt="<?php echo $rowPrj->NAME_PRJ ?>">
 							<div class="fdw-background2">
 								<div class="detail-btn"><?php echo $language_dict['viewDetail'] ?></div>
 							</div>
@@ -156,7 +155,7 @@
 			<div>
 				<div class="row">
 					<?php 
-						$query = $this->db->query("SELECT * FROM hd_articles WHERE ID_MODULE = 'tintuc'  AND LANGUAGE = '".$langQuery."'  AND VISIBLE_AR = 1 ORDER BY PRIORITY DESC, DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT 4 ");
+						$query = $this->db->query("SELECT * FROM hd_articles WHERE ID_MODULE = 'tintuc'  AND LANGUAGE = ?  AND VISIBLE_AR = 1 ORDER BY PRIORITY DESC, DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT 8", array($langQuery));
 						foreach ($query->result() as $row)
 						{
 					?>
@@ -164,7 +163,7 @@
 							<div class="articles-news-ctn">
 								<div class="img">
 									<a href="detail-article/tin-tuc/<?php echo friendlyName($row->NAME_AR); ?>-viewpost-<?php echo $row->ID_AR; ?>">
-										<img src="<?php echo $row->IMAGE_AR; ?>" alt="<?php echo $row->NAME_AR; ?>" />
+										<img loading="lazy" src="thumbnail/img?imageurl=<?php echo default_value($row->IMAGE_AR, 'img/no-image.jpg'); ?>&width=720" alt="<?php echo html_escape($row->NAME_AR); ?>" />
 									</a>
 								</div>
 								<div class="title text-primary-font">
@@ -180,6 +179,12 @@
 					<?php } ?>	
 				</div>
 			</div>
+			<?php
+				if($langQuery == 'Vi-VN') {
+					$this->load->library('newsfeed');
+					if(get_instance()->newsfeed->enabled()) $this->load->view('home/newsfeed', array('feedLimit' => 8));
+				}
+			?>
 			<div class="text-center">
 				<a href="articles-list-articles/tin-tuc" class="btn btn-danger btn-lg">
 					<i class="fa fa-newspaper-o"></i> &nbsp;&nbsp;<?php echo $language_dict['proNewsOther'] ?>
@@ -246,7 +251,7 @@
 			autoplayTimeout:5000,
 			autoplaySpeed: 1000,
 			autoplayHoverPause:false,
-			margin: 15,
+			margin: 24,
 			navText: ["&nbsp;&nbsp;", "&nbsp;&nbsp;"],
 			responsive:{
 				0:{
@@ -260,6 +265,11 @@
 					loop:true
 				},
 				1000:{
+					items:3,
+					nav:true,
+					loop:true
+				},
+				1500:{
 					items:4,
 					nav:true,
 					loop:true

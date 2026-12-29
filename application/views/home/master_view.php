@@ -1,11 +1,11 @@
 <?php
 	defined( 'BASEPATH' )OR exit( 'No direct script access allowed' );
 	
-	if(get_cookie("language") == "en") { require 'lang-en.php'; $langQuery = 'En-US'; }
-	else { require 'lang-vi.php'; $langQuery = 'Vi-VN'; }
+	if(get_cookie("language") == "en") { require __DIR__.'/lang-en.php'; $langQuery = 'En-US'; }
+	else { require __DIR__.'/lang-vi.php'; $langQuery = 'Vi-VN'; }
 
 	$infomations=array();
-	$query = $this->db->query("SELECT KEY_INFO, VAL_INFO FROM hd_infomations a WHERE LANGUAGE = '".$langQuery."' OR a.LANGUAGE = 'ALL' ");
+	$query = $this->db->query("SELECT KEY_INFO, VAL_INFO FROM hd_infomations a WHERE LANGUAGE = ? OR a.LANGUAGE = 'ALL'", array($langQuery));
 	foreach ($query->result() as $row)
 	{
 		$infomations[$row->KEY_INFO] = $row->VAL_INFO;
@@ -42,6 +42,16 @@
 	<link rel="stylesheet" href="css/lightbox.min.css">
 	<link rel="stylesheet" href="css/site-style.css">
 	<link rel="stylesheet" href="css/media-style.css">
+	<link rel="stylesheet" href="css/site-modern.css?v=<?php echo filemtime(FCPATH.'css/site-modern.css'); ?>">
+	<script>
+		// Replace images that fail to load with the placeholder.
+		document.addEventListener('error', function(e){
+			var img = e.target;
+			if(img.tagName !== 'IMG' || img.dataset.fallback) return;
+			img.dataset.fallback = '1';
+			img.src = 'img/no-image.jpg';
+		}, true);
+	</script>
 	<script src="js/jquery-3.3.1.min.js" type="text/javascript"></script>
 	<script src="js/popper.min.js" type="text/javascript"></script>
 	<script type="text/javascript" src="js/bootstrap.min.js"></script>
@@ -60,7 +70,7 @@
 	  var js, fjs = d.getElementsByTagName(s)[0];
 	  if (d.getElementById(id)) return;
 	  js = d.createElement(s); js.id = id;
-	  js.src = 'https://connect.facebook.net/<?php echo ($langQuery == 'Vi-VN' ? 'vi_VN' : 'en_US'); ?>>/sdk.js#xfbml=1&version=v3.1';
+	  js.src = 'https://connect.facebook.net/<?php echo ($langQuery == 'Vi-VN' ? 'vi_VN' : 'en_US'); ?>/sdk.js#xfbml=1&version=v3.1';
 	  fjs.parentNode.insertBefore(js, fjs);
 	}(document, 'script', 'facebook-jssdk'));</script>
 	
@@ -127,7 +137,7 @@
 								<?php echo ((get_cookie("language") == "vi") ? "CÔNG TY CỔ PHẦN XÂY DỰNG TRIỀU TIẾN" : "TRIEU TIEN CONSTRUCTION JOINT STOCK COMPANY"); ?>
 							</div>
 						</div>
-						<a href="javascript:void(0)" class="nav-toggle-btn" onclick="$('.nav-block').slideToggle();">
+						<a href="javascript:void(0)" class="nav-toggle-btn" aria-label="Menu" onclick="$('.nav-block').slideToggle();">
 							<i class="fa fa-bars fa-fw"></i>
 						</a>
 					
@@ -141,7 +151,7 @@
 										<div class="submenu-ctn">
 											<ul>
 												<?php 
-													$query = $this->db->query("SELECT * FROM hd_articles where ID_MODULE ='gioithieu' AND LANGUAGE = '".$langQuery."' and VISIBLE_AR = 1 ORDER BY SORT_INDEX");
+													$query = $this->db->query("SELECT * FROM hd_articles where ID_MODULE ='gioithieu' AND LANGUAGE = ? and VISIBLE_AR = 1 ORDER BY SORT_INDEX", array($langQuery));
 													foreach ($query->result() as $row)
 													{
 													?>
@@ -174,7 +184,7 @@
 										<div class="submenu-ctn">
 											<ul>
 												<?php 
-													$queryDuAn = $this->db->query("SELECT * FROM hd_groups where ID_MODULE ='duan' AND LANGUAGE = '".$langQuery."' and VISIBLE_GR = 1 ORDER BY SORT_INDEX");
+													$queryDuAn = $this->db->query("SELECT * FROM hd_groups where ID_MODULE ='duan' AND LANGUAGE = ? and VISIBLE_GR = 1 ORDER BY SORT_INDEX", array($langQuery));
 													foreach ($queryDuAn->result() as $row)
 													{
 													?>
@@ -194,7 +204,7 @@
 								</li>
 								<li>
 									<?php 
-									$querytuyendung = $this->db->query("SELECT * FROM hd_articles where ID_MODULE ='tuyendung'  AND LANGUAGE = '".$langQuery."'  and VISIBLE_AR = 1 ORDER BY DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT 1");
+									$querytuyendung = $this->db->query("SELECT * FROM hd_articles where ID_MODULE ='tuyendung'  AND LANGUAGE = ?  and VISIBLE_AR = 1 ORDER BY DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT 1", array($langQuery));
 									if($querytuyendung->num_rows() > 0){
 									?>
 									<a href="detail-article/tuyen-dung/tuyen-dung-viewpost-<?php echo $querytuyendung->row()->ID_AR; ?>">
@@ -237,7 +247,7 @@
 										<div class="doitac-item-ctn">
 											<div>
 												<a href="<?php echo $row->URL_LINK_IMG != "" ? $row->URL_LINK_IMG : "javascript:void(0);"; ?>">
-													<img src="<?php echo $row->IMAGE_URL; ?>" />
+													<img src="thumbnail/img?imageurl=<?php echo $row->IMAGE_URL; ?>&width=300" alt="<?php echo html_escape($row->NAME_IMG); ?>" />
 												</a>
 											</div>
 										</div>				

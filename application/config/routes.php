@@ -55,6 +55,7 @@ $route['translate_uri_dashes'] = FALSE;
 
 
 $route['thumbnail/img'] = 'home/imagethumbnail';
+$route['newsfeed'] = 'home/newsfeed';
 
 $route['change-language/(:any)'] = function ($language)
 {

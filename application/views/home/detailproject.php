@@ -89,6 +89,11 @@
 						</script>
 						<?php 				
 							}
+							else if($modelProject->IMAGE_PRJ != ""){
+								?>
+									<img class="project-cover" src="<?php echo $modelProject->IMAGE_PRJ; ?>" alt="<?php echo html_escape($modelProject->NAME_PRJ); ?>">
+								<?php
+							}
 							else{
 								?> 
 									<div class="text-center no-data">
@@ -110,8 +115,7 @@
 
 <?php 
 	$queryProjectsSame = $this->db->query("SELECT * FROM hd_projects 
-					WHERE ID_MODULE ='duan'  AND LANGUAGE = '".$langQuery."'  AND GROUP_ID = ".$modelProject->GROUP_ID." AND ID_PRJ != ".$modelProject->ID_PRJ
-				  ." AND VISIBLE_PRJ = 1 ORDER BY PRIORITY DESC, DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT 4 ");
+					WHERE ID_MODULE ='duan'  AND LANGUAGE = ?  AND GROUP_ID = ? AND ID_PRJ != ? AND VISIBLE_PRJ = 1 ORDER BY PRIORITY DESC, DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT 4", array($langQuery, (int) $modelProject->GROUP_ID, (int) $modelProject->ID_PRJ));
 	if( $queryProjectsSame->num_rows() > 0){
 ?>
 <section style="margin-bottom: 50px;">
@@ -123,7 +127,7 @@
 				<div class="col-xs-12 col-sm-6 col-md-3 construc-item">
 					<a class="image-link" href="detail-project/du-an/<?php echo friendlyName($rowPrj->NAME_PRJ); ?>-viewpost-<?php echo $rowPrj->ID_PRJ ?>"
 							title="<?php echo $rowPrj->NAME_PRJ ?>">
-						<img class="img-c-two2" src="<?php echo $rowPrj->IMAGE_PRJ ?>" alt="<?php echo $rowPrj->NAME_PRJ ?>">
+						<img loading="lazy" class="img-c-two2" src="thumbnail/img?imageurl=<?php echo default_value($rowPrj->IMAGE_PRJ, 'img/no-image.jpg'); ?>&width=500" alt="<?php echo $rowPrj->NAME_PRJ ?>">
 						<div class="fdw-background2">
 							<div class="detail-btn">Xem chi tiết</div>
 						</div>

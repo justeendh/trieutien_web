@@ -10,12 +10,12 @@ if ( ! function_exists('count_visitor')) {
 			if($count){
 				$kunjungan[0]++;
 				$CI =& get_instance();
-				$counterdeleteOld = $CI->db->query("DELETE FROM hd_userbydatelogs WHERE DATE_ACCESS < DATE_SUB('".date('Y-m-d')."', INTERVAL 365 DAY)");
-				$counterdatecheck = $CI->db->query("SELECT COUNTER FROM hd_userbydatelogs WHERE DATE_ACCESS = '".date('Y-m-d')."'");
+				$counterdeleteOld = $CI->db->query("DELETE FROM hd_userbydatelogs WHERE DATE_ACCESS < DATE_SUB(?, INTERVAL 365 DAY)", array(date('Y-m-d')));
+				$counterdatecheck = $CI->db->query("SELECT COUNTER FROM hd_userbydatelogs WHERE DATE_ACCESS = ?", array(date('Y-m-d')));
 				if($counterdatecheck->num_rows() == 0 ){
-					$CI->db->query("INSERT INTO hd_userbydatelogs (DATE_ACCESS, COUNTER) VALUES ('".date('Y-m-d')."', 1)");
+					$CI->db->query("INSERT INTO hd_userbydatelogs (DATE_ACCESS, COUNTER) VALUES (?, 1)", array(date('Y-m-d')));
 				}
-				else $CI->db->query("UPDATE hd_userbydatelogs SET COUNTER = COUNTER+1 WHERE DATE_ACCESS = '".date('Y-m-d')."'");
+				else $CI->db->query("UPDATE hd_userbydatelogs SET COUNTER = COUNTER+1 WHERE DATE_ACCESS = ?", array(date('Y-m-d')));
 				
 				//OS
 				if (strpos(strtolower($CI->agent->platform()), 'macintosh') !== false

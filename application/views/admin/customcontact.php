@@ -39,17 +39,17 @@
 					<tr>
 						<th class="text-left text-nowrap" style="padding-left: 0;">
 							<label>Tìm kiếm</label>
-							<input name="searchq" value="<?php echo $this->input->get('searchq'); ?>" type="text" class="form-control form-control-lg" placeholder="Nhập từ khoá tìm kiếm.."/>
+							<input name="searchq" value="<?php echo html_escape($this->input->get('searchq')); ?>" type="text" class="form-control form-control-lg" placeholder="Nhập từ khoá tìm kiếm.."/>
 							<span class="help-block hidden-xs hidden-sm">Nhập thông tin tìm kiếm để tìm nhanh người dùng</span>
 						</th> 
 						<th class="text-left text-nowrap" style="width: 180px;">
 							<label>Từ ngày</label>
-							<input name="datecreatedfrom" value="<?php echo $this->input->get('datecreatedfrom'); ?>" type="text" class="form-control form-control-lg input-datepicker" data-date-format="dd-mm-yyyy" placeholder="dd-mm-yyyy"/>
+							<input name="datecreatedfrom" value="<?php echo html_escape($this->input->get('datecreatedfrom')); ?>" type="text" class="form-control form-control-lg input-datepicker" data-date-format="dd-mm-yyyy" placeholder="dd-mm-yyyy"/>
 							<span class="help-block hidden-xs hidden-sm">Ngày nhận thư</span>
 						</th>           
 						<th class="text-left text-nowrap" style="width: 180px;">
 							<label>Đến ngày</label>
-							<input name="datecreatedto" value="<?php echo $this->input->get('datecreatedto'); ?>" type="text" class="form-control form-control-lg input-datepicker" data-date-format="dd-mm-yyyy" placeholder="dd-mm-yyyy"/>
+							<input name="datecreatedto" value="<?php echo html_escape($this->input->get('datecreatedto')); ?>" type="text" class="form-control form-control-lg input-datepicker" data-date-format="dd-mm-yyyy" placeholder="dd-mm-yyyy"/>
 							<span class="help-block hidden-xs hidden-sm">Ngày nhận thư</span>
 						</th>                         
 						<th class="text-nowrap" style="width: 1%; padding-right: 0;">
@@ -76,10 +76,10 @@
                             <td class="text-center" style="width: 30px;">
                                 <a href="javascript:void(0)" class="text-<?php echo (($row->STATUS_CONTACT == 0) ? "danger" : ($row->STATUS_CONTACT == 1 ? "warning" : "success") ); ?> msg-read-btn"><i class="fa fa-circle"></i></a>
                             </td>
-                            <td class="text-nowrap" style="width: 1%;"><?php echo $row->NAME_CONTACT; ?></td>
+                            <td class="text-nowrap" style="width: 1%;"><?php echo html_escape($row->NAME_CONTACT); ?></td>
                             <td class="text-left text-nowrap" style="overflow: hidden;">
                                 <a href="javascript:void(0);" data-toggle="modal" data-target="#modal_viewcontact_<?php echo $row->ID; ?>" data-backdrop="static" data-keyboard="false">
-                                    <strong><?php echo $row->TITLE_CONTACT; ?></strong>
+                                    <strong><?php echo html_escape($row->TITLE_CONTACT); ?></strong>
                                 </a>
                             </td>
                             <td class="text-right text-nowrap" style="width: 1%;">
@@ -104,9 +104,9 @@
                                                                 </a>
                                                             </td>
                                                             <td>
-                                                                <h4 style="margin-top: 0; margin-bottom: 3px;"><strong><?php echo $row->NAME_CONTACT; ?></strong></h4>
-                                                                <div><strong>Email: <?php echo $row->EMAIL_CONTACT; ?></strong></div>
-                                                                <div><strong>Điện thoại: <?php echo $row->PHONE_CONTACT; ?></strong></div>
+                                                                <h4 style="margin-top: 0; margin-bottom: 3px;"><strong><?php echo html_escape($row->NAME_CONTACT); ?></strong></h4>
+                                                                <div><strong>Email: <?php echo html_escape($row->EMAIL_CONTACT); ?></strong></div>
+                                                                <div><strong>Điện thoại: <?php echo html_escape($row->PHONE_CONTACT); ?></strong></div>
                                                                 <div><strong>Ngày nhận: <?php echo date('d-m-Y H:i:s', strtotime($row->DATE_CREATED)); ?></strong></div>
                                                             </td>
                                                         </tr>
@@ -117,10 +117,10 @@
                                                 <div>
                                                     <h3 style="margin-top: 0;">
                                                         <strong>
-                                                            <?php echo $row->TITLE_CONTACT; ?>
+                                                            <?php echo html_escape($row->TITLE_CONTACT); ?>
                                                         </strong>
                                                     </h3>
-                                                    <?php echo nl2br($row->CONTENT_CONTACT); ?>
+                                                    <?php echo nl2br(html_escape($row->CONTENT_CONTACT)); ?>
                                                 </div>
                                                 <hr/>
                                                 <div class="form-group">   

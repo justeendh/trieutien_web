@@ -43,6 +43,9 @@
 		
 		public function loadinput_entry()
         {
+			// Without these a form redisplayed after a validation error would lose its record
+			foreach(array('ID', 'DATE_CREATED', 'USER_CREATED') as $field)
+				if(isset($_POST[$field])) $this->$field = $_POST[$field];
 			$this->NAME_IMG = $_POST['NAME_IMG'];
 			$this->ID_MODULE = $_POST['ID_MODULE'];
 			if(isset($_POST['REF_ID'])) $this->REF_ID = $_POST['REF_ID'];
@@ -68,7 +71,7 @@
 			else $this->REF_ID = "";
 			if(isset($_POST['GROUP_ID'])) $this->GROUP_ID = $_POST['GROUP_ID'];
 			else unset($this->GROUP_ID);
-			$this->URL_LINK_IMG = $$_POST['URL_LINK_IMG'];
+			$this->URL_LINK_IMG = $_POST['URL_LINK_IMG'];
 			$this->SORT_INDEX = $_POST['SORT_INDEX'];
 			
 			$this->INFO_1 = $_POST['INFO_1'];

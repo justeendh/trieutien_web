@@ -1,14 +1,20 @@
 
-<label style="cursor: pointer; position: relative; width: 100%;">                                    
-    <a id="<?php echo $cropImageModal['ClearButtonID']; ?>" class="btn btn-danger" style="position: absolute; right: 5px; top: 5px; display: none;">
-        <i class="fa fa-times"></i>
-    </a>
-    <img id="<?php echo $cropImageModal['TargetUpdate']; ?>" src="<?php echo $cropImageModal['NoImageUrl']; ?>" style="width: 100%;" 
-    class="<?php echo $cropImageModal['ImageCssClass']; ?>"> 
-    <input type="file" id="<?php echo $cropImageModal['FileInputID']; ?>" style="display: none;"  />
-</label>               
+<div class="ed-image">
+    <label for="<?php echo $cropImageModal['FileInputID']; ?>">
+        <img id="<?php echo $cropImageModal['TargetUpdate']; ?>" src="<?php echo $cropImageModal['NoImageUrl']; ?>" alt="Ảnh đang dùng"
+        class="<?php echo $cropImageModal['ImageCssClass']; ?>">
+        <span><i class="fa fa-camera"></i> Chọn ảnh khác</span>
+    </label>
+    <input type="file" accept="image/*" id="<?php echo $cropImageModal['FileInputID']; ?>">
+    <button type="button" id="<?php echo $cropImageModal['ClearButtonID']; ?>" class="btn btn-default btn-sm" style="display: none;">
+        <i class="fa fa-times"></i> Gỡ ảnh
+    </button>
+    <p class="ed-help">
+        <?php if($cropImageModal['WidthImage'] > 0 && $cropImageModal['HeightImage'] > 0) echo 'Nên dùng ảnh '.$cropImageModal['WidthImage'].' × '.$cropImageModal['HeightImage'].' px. '; ?>Tối đa 2 MB.
+    </p>
+</div>
 <input type="hidden" id="<?php echo $cropImageModal['TargetInputUpdate']; ?>" name="<?php echo $cropImageModal['TargetInputUpdate']; ?>" 
-value="<?php echo $cropImageModal['InitTargetInputUpdateVal']; ?>">
+value="<?php echo html_escape($cropImageModal['InitTargetInputUpdateVal']); ?>">
 
 <!-- Modal -->
 
@@ -68,7 +74,9 @@ value="<?php echo $cropImageModal['InitTargetInputUpdateVal']; ?>">
         e.stopPropagation();
 		if(confirm('Gỡ bỏ hình ảnh này ?')){			
 			$('#<?php echo $cropImageModal['TargetUpdate']; ?>').attr('src', '<?php echo $cropImageModal['NoImageUrl']; ?>');
-			$('#<?php echo $cropImageModal['TargetInputUpdate']; ?>').val('');
+			$('#<?php echo $cropImageModal['TargetInputUpdate']; ?>').val('').trigger('change');
+			// The save action keeps the stored image unless this field is empty too.
+			$('input[name="<?php echo $cropImageModal['CurrentInputName']; ?>"]').val('');
 			$("#<?php echo $cropImageModal['ClearButtonID']; ?>").hide();
 		}
     });
@@ -92,7 +100,7 @@ value="<?php echo $cropImageModal['InitTargetInputUpdateVal']; ?>">
                 }
                 reader.readAsDataURL(file);
             } else {
-                showMessage('Vui lòng chọn file hình ảnh.');
+                alert('Vui lòng chọn file hình ảnh.');
             }
         }
     });
@@ -124,7 +132,7 @@ value="<?php echo $cropImageModal['InitTargetInputUpdateVal']; ?>">
 		var imageType = "<?php echo isset($cropImageModal['ImageTypeExport']) ? $cropImageModal['ImageTypeExport'] : ""; ?>" || "image/jpeg";
         var dataBase64 = $('#<?php echo $cropImageModal['ImageID']; ?>').cropper('getCroppedCanvas').toDataURL(imageType);
         $('#<?php echo $cropImageModal['TargetUpdate']; ?>').attr('src', dataBase64);
-        $('#<?php echo $cropImageModal['TargetInputUpdate']; ?>').val(dataBase64);
+        $('#<?php echo $cropImageModal['TargetInputUpdate']; ?>').val(dataBase64).trigger('change');
         $('#<?php echo $cropImageModal['JQModalSelector']; ?>').modal("hide");
         $("#<?php echo $cropImageModal['ClearButtonID']; ?>").show();
         $("#progressLoad_<?php echo $cropImageModal['JQModalSelector']; ?>").hide();

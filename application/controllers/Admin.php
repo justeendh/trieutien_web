@@ -15,6 +15,7 @@ class Admin extends CI_Controller {
 		
 		if(($this->router->fetch_method() != "login" && $this->router->fetch_method() != "loginuser")) {
 			if($this->session->username == "" ) redirect('admin/manage/login-module-user', 'location');
+			$this->require_csrf_token();
 		} 
 
 		if($this->input->cookie('admin-language') == null || $this->input->cookie('admin-language') == ''){			
@@ -25,8 +26,32 @@ class Admin extends CI_Controller {
 				'secure' => FALSE
 			);
 			$this->input->set_cookie($cookie);
+			$_COOKIE['admin-language'] = 'Vi-VN'; // the cookie only arrives with the next request
 		} 
 		set_error_handler(array($this,'myCustomErrorHandler'));
+	}
+
+	// Every action needs a POST with the session's token, except those that only show something.
+	// A new action is therefore protected unless it is added to this list.
+	private function require_csrf_token()
+	{
+		if(!is_string($this->session->csrf_token)) $this->session->set_userdata('csrf_token', bin2hex($this->security->get_random_bytes(32)));
+		
+		$readOnly = array('index', 'logout', 'changelang', 'getlogsupdated', 'listuser', 'adduser', 'modifyuser', 'infomations',
+			'customcontact', 'elements', 'addarticle', 'modifyarticle', 'addproject', 'modifyproject', 'addimage', 'modifyimage',
+			'listgroups', 'creategroup');
+		if(in_array(strtolower($this->router->fetch_method()), $readOnly, TRUE)) return;
+		
+		$token = $this->input->post('csrf_token');
+		if($token === NULL) $token = $this->input->get_request_header('X-CSRF-Token');
+		unset($_POST['csrf_token']); // saveinfomations() treats every posted field as a setting
+		if($this->input->method() === 'post' && is_string($token) && $token !== '' && hash_equals($this->session->csrf_token, $token)) return;
+		
+		$message = 'Yêu cầu không hợp lệ hoặc phiên làm việc đã đổi. Vui lòng quay lại, tải lại trang rồi thử lại.';
+		if(!$this->input->is_ajax_request()) show_error($message, 403, 'Không thực hiện được');
+		set_status_header(403);
+		header('Content-Type: application/json');
+		exit(json_encode(array('success' => false, 'msg' => $message, 'error' => $message)));
 	}
 
 	public function myCustomErrorHandler($errno, $errstr, $errfile, $errline) {
@@ -42,7 +67,7 @@ class Admin extends CI_Controller {
 	}
 		
 	public function getlogsupdated(){
-		$counterdate = $this->db->query("SELECT COUNTER FROM hd_userbydatelogs WHERE DATE_ACCESS = '".date('Y-m-d')."'");
+		$counterdate = $this->db->query("SELECT COUNTER FROM hd_userbydatelogs WHERE DATE_ACCESS = ?", array(date('Y-m-d')));
 		$counterdateval = 0;
 		if($counterdate->num_rows() == 0 ){
 			$counterdateval = 0;
@@ -94,12 +119,13 @@ class Admin extends CI_Controller {
 			$this->load->view('admin/login', $data);
 			return;
 		}
-		$queryUser =$this->db->query("SELECT * from hd_users WHERE username = '".$username."' AND password = '".md5($password)."'");
-		if( $queryUser->num_rows() > 0){			
+		$this->load->model('User', 'userModel');
+		$user = $this->userModel->find_by_login($username, $password);
+		if($user !== NULL){			
 			$userlogin = array(
-				'username'  => $queryUser->row()->USERNAME,
-				'fullname'     => $queryUser->row()->FULL_NAME,
-				'isadmin' => $queryUser->row()->IS_ADMIN == 1 ? true : false
+				'username'  => $user->USERNAME,
+				'fullname'     => $user->FULL_NAME,
+				'isadmin' => $user->IS_ADMIN == 1 ? true : false
 			);
 			$this->session->set_userdata($userlogin);
 			redirect('admin', 'location');
@@ -125,15 +151,26 @@ class Admin extends CI_Controller {
 		$NEW_PASSWORD_CURRENT_USER = $this->input->post("NEW_PASSWORD_CURRENT_USER");
 		if (isset($NEW_PASSWORD_CURRENT_USER) && $NEW_PASSWORD_CURRENT_USER != "")
 		{
-			$this->db->query("UPDATE hd_users SET PASSWORD = '"
-							 .md5($NEW_PASSWORD_CURRENT_USER)."' WHERE USERNAME = '"
-							 .$this->session->username."'");
+			$this->db->query("UPDATE hd_users SET PASSWORD = ? WHERE USERNAME = ?", array(password_hash($NEW_PASSWORD_CURRENT_USER, PASSWORD_DEFAULT), $this->session->username));
 			if($this->db->affected_rows() > 0) redirect('admin/manage/login-module-user?changepasswordsuccess=true', 'location');
 			else redirect('admin?changepasswordfailed=true', 'location');
 		}
 		else{
 			redirect('admin?changepasswordfailed=true', 'location');
 		}
+	}
+	
+	// The on/off switches in the lists send "true" or "false".
+	private function posted_flag($name)
+	{
+		return filter_var($this->input->post($name), FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
+	}
+	
+	// Back to the edit form for "save and keep editing", otherwise to the list.
+	private function redirect_after_save($editUrl, $listUrl)
+	{
+		$this->session->set_flashdata('admin_success', 'Đã lưu thay đổi.');
+		redirect($this->input->post('SAVE_AND_STAY') ? $editUrl : $listUrl, 'location');
 	}
 	
 	public function index()
@@ -143,9 +180,8 @@ class Admin extends CI_Controller {
 	}
 	
 	public function toogleenablesite(){
-		$visible = $this->input->post("visible");
-		if($visible == "") $visible = 0;
-		$this->db->query("UPDATE hd_infomations SET VAL_INFO = ".$visible." WHERE KEY_INFO = 'stopwebsite'");
+		$visible = $this->posted_flag("visible");
+		$this->db->query("UPDATE hd_infomations SET VAL_INFO = ? WHERE KEY_INFO = 'stopwebsite'", array($visible));
 		$arr = array();
 		if($this->db->affected_rows() > 0)  $arr['success'] = true;
 		else  $arr['success'] = false;
@@ -161,14 +197,19 @@ class Admin extends CI_Controller {
 		$this->load->library('pagination');
 		$limitrec = 20;
 		$per_page = $this->input->get("per_page");
-		if(!isset($per_page) || $per_page == null) $per_page = 1;
+		$per_page = max(1, (int) $per_page);
 		$offsetSelect = ($per_page-1)*$limitrec;
 		$searchq = $this->input->get("searchq");
-		$filterQr = (isset($searchq) && $searchq != "") ? " WHERE USERNAME like '%".$searchq."%' OR FULL_NAME like '%".$searchq."%' " : " ";
+		$filterQr = "";
+		$params = array();
+		if((string) $searchq !== ""){
+			$filterQr = " WHERE USERNAME LIKE ? OR FULL_NAME LIKE ?";
+			$params = array('%'.$searchq.'%', '%'.$searchq.'%');
+		}
 		
 		$data = array('content'=>'admin/listuser');
-		$contentModel = $this->db->query("SELECT * FROM hd_users ".$filterQr." LIMIT ".$offsetSelect." ,".$limitrec);
-		$queryCount = $this->db->query("SELECT count(*) TOTAL_REC FROM hd_users ".$filterQr);		
+		$contentModel = $this->db->query("SELECT * FROM hd_users".$filterQr." LIMIT ?, ?", array_merge($params, array($offsetSelect, $limitrec)));
+		$queryCount = $this->db->query("SELECT count(*) TOTAL_REC FROM hd_users".$filterQr, $params);		
 		$data['viewData'] = array('TOTAL_REC' => $queryCount->row()->TOTAL_REC);
 		$data["contentModel"] = $contentModel->result();
 		$this->load->view('admin/master_view', $data);
@@ -191,7 +232,7 @@ class Admin extends CI_Controller {
 		$id = $_GET['id'];
 		$this->load->model('User', 'contentModel');
 		$this->contentModel->ID_MODULE = $module;
-		$queryGetArticleItem = $this->db->query("SELECT * FROM hd_users WHERE USERNAME ='".$id."' LIMIT 1");
+		$queryGetArticleItem = $this->db->query("SELECT * FROM hd_users WHERE USERNAME = ? LIMIT 1", array($id));
 		$this->contentModel->loadfromquery($queryGetArticleItem->row());
 			
 		$data = array();
@@ -267,7 +308,7 @@ class Admin extends CI_Controller {
 			else{
 				$this->contentModel->update_entry();
 			}
-			redirect('admin/manage/listuser-module-user', 'location');
+			$this->redirect_after_save('admin/manage/modifyuser-module-user?id='.urlencode($this->input->post('USERNAME')), 'admin/manage/listuser-module-user');
 		}
 	}
 	
@@ -288,7 +329,7 @@ class Admin extends CI_Controller {
 		$langQuery = get_cookie("admin-language");
 
 		$data = array('content'=>'admin/infomations');
-		$contentModel = $this->db->query("SELECT * FROM hd_infomations a WHERE  a.LANGUAGE = '".$langQuery."' OR a.LANGUAGE = 'ALL'  ORDER BY SORT_INDEX ");
+		$contentModel = $this->db->query("SELECT * FROM hd_infomations a WHERE  a.LANGUAGE = ? OR a.LANGUAGE = 'ALL'  ORDER BY SORT_INDEX", array($langQuery));
 		$data['langQuery'] = $langQuery;
 		$data["contentModel"] = $contentModel->result();
 		$this->load->view('admin/master_view', $data);
@@ -298,19 +339,19 @@ class Admin extends CI_Controller {
 		$langQuery = get_cookie("admin-language");
 		
 		$this->db->trans_start();
-		foreach($_POST as $key => $val)  
-		{  			
-			$this->db->query("UPDATE hd_infomations SET VAL_INFO = '".($this->input->post($key))."' WHERE KEY_INFO = '".$key."' AND LANGUAGE = '".$langQuery."'");
+		foreach($this->input->post() as $key => $val)  
+		{
+			// Rows marked ALL are shared by every language.
+			$this->db->where('KEY_INFO', $key);
+			$this->db->where_in('LANGUAGE', array($langQuery, 'ALL'));
+			$this->db->where('VISIBLE_EDIT', 1);
+			$this->db->update('hd_infomations', array('VAL_INFO' => $val));
 		}  
 		$this->db->trans_complete();
 		
-		$data = array('content'=>'admin/infomations');
-		$contentModel = $this->db->query("SELECT * FROM hd_infomations ORDER BY SORT_INDEX ");
-		$data['langQuery'] = $langQuery;
-		$data["contentModel"] = $contentModel->result();
-		if ($this->db->trans_status() === FALSE) $data["viewData"] = array('Failed' => "Lưu các thông tin không thành công !");
-		else $data["viewData"] = array('Success' => "Lưu các thông tin thành công !");
-		$this->load->view('admin/master_view', $data);
+		if ($this->db->trans_status() === FALSE) $this->session->set_flashdata('admin_error', "Lưu các thông tin không thành công !");
+		else $this->session->set_flashdata('admin_success', "Lưu các thông tin thành công !");
+		redirect('admin/manage/infomations-module-info', 'location');
 	}
 	
 	public function customcontact()
@@ -319,28 +360,34 @@ class Admin extends CI_Controller {
 		$this->load->library('pagination');
 		$limitrec = 20;
 		$per_page = $this->input->get("per_page");
-		if(!isset($per_page) || $per_page == null) $per_page = 1;
+		$per_page = max(1, (int) $per_page);
 		
 		$condition = " WHERE 1 = 1 ";
 		$viewtype = $this->input->get("viewtype");
 		$datecreatedfrom = $this->input->get("datecreatedfrom");
 		$datecreatedto = $this->input->get("datecreatedto");
 		if(!isset($datecreatedto) || $datecreatedto == null) $datecreatedto = $datecreatedfrom;
-		if(!isset($viewtype) || $viewtype == null || $viewtype == "all") $condition = $condition."";
-		else $condition = $condition." AND STATUS_CONTACT = ".$viewtype;
-		if(!isset($datecreatedfrom) || $datecreatedfrom == null) $condition = $condition."";
-		else $condition = $condition." AND ( DATE_CREATED >= '".(date('Y-m-d', strtotime($datecreatedfrom)))." 00:00:00' AND DATE_CREATED <= '"
-			.(date('Y-m-d', strtotime($datecreatedto)))." 23:59:59')";
+		$params = array();
+		if((string) $viewtype !== "" && $viewtype != "all"){
+			$condition .= " AND STATUS_CONTACT = ?";
+			$params[] = (int) $viewtype;
+		}
+		if((string) $datecreatedfrom !== ""){
+			$condition .= " AND DATE_CREATED >= ? AND DATE_CREATED <= ?";
+			$params[] = date('Y-m-d', strtotime($datecreatedfrom))." 00:00:00";
+			$params[] = date('Y-m-d', strtotime($datecreatedto))." 23:59:59";
+		}
 		
 		$searchq = $this->input->get("searchq");
-		if(!isset($searchq) || $searchq == null) $searchq = "";
-		else $condition = $condition." AND ( NAME_CONTACT like '%".$searchq."%' OR EMAIL_CONTACT like '%"
-			.$searchq."%' OR PHONE_CONTACT like '%".$searchq."%' OR TITLE_CONTACT like '%".$searchq."%' OR CONTENT_CONTACT like '%".$searchq."%' )";
+		if((string) $searchq !== ""){
+			$condition .= " AND (NAME_CONTACT LIKE ? OR EMAIL_CONTACT LIKE ? OR PHONE_CONTACT LIKE ? OR TITLE_CONTACT LIKE ? OR CONTENT_CONTACT LIKE ?)";
+			$params = array_merge($params, array_fill(0, 5, '%'.$searchq.'%'));
+		}
 		
 		$offsetSelect = ($per_page-1)*$limitrec;
-		$queryCount = $this->db->query("SELECT count(*) TOTAL_REC FROM hd_contacts ".$condition);	
+		$queryCount = $this->db->query("SELECT count(*) TOTAL_REC FROM hd_contacts ".$condition, $params);	
 		$queryListContact = $this->db->query("SELECT * FROM hd_contacts ".$condition." ORDER BY STATUS_CONTACT, DATE_CREATED DESC
-				LIMIT ".$offsetSelect." ,".$limitrec);
+				LIMIT ?, ?", array_merge($params, array($offsetSelect, $limitrec)));
 
 		$data['viewData'] = array('TOTAL_REC' => $queryCount->row()->TOTAL_REC);
 		$data["contentModel"] = $queryListContact->result();
@@ -349,7 +396,7 @@ class Admin extends CI_Controller {
 	
 	public function markviewcontact(){
 		$id = $this->input->get("id");
-		$query = $this->db->query("UPDATE hd_contacts SET STATUS_CONTACT = 1 WHERE ID = ".$id);	
+		$query = $this->db->query("UPDATE hd_contacts SET STATUS_CONTACT = 1 WHERE ID = ?", array((int) $id));	
 		
 		$paramsQrs   = $_SERVER['QUERY_STRING'];
 		parse_str($paramsQrs, $get_array);
@@ -360,7 +407,7 @@ class Admin extends CI_Controller {
 	
 	public function markunviewcontact(){
 		$id = $this->input->get("id");
-		$query = $this->db->query("UPDATE hd_contacts SET STATUS_CONTACT = 0 WHERE ID = ".$id);	
+		$query = $this->db->query("UPDATE hd_contacts SET STATUS_CONTACT = 0 WHERE ID = ?", array((int) $id));	
 		
 		$paramsQrs   = $_SERVER['QUERY_STRING'];
 		parse_str($paramsQrs, $get_array);
@@ -371,7 +418,7 @@ class Admin extends CI_Controller {
 	
 	public function markreplycontact(){
 		$id = $this->input->get("id");
-		$query = $this->db->query("UPDATE hd_contacts SET STATUS_CONTACT = 2 WHERE ID = ".$id);	
+		$query = $this->db->query("UPDATE hd_contacts SET STATUS_CONTACT = 2 WHERE ID = ?", array((int) $id));	
 		
 		$paramsQrs   = $_SERVER['QUERY_STRING'];
 		parse_str($paramsQrs, $get_array);
@@ -391,44 +438,51 @@ class Admin extends CI_Controller {
 		$searchq = $this->input->get("searchq");
 		$groupId = $this->input->get("groupId");
 		$per_page = $this->input->get("per_page");
-		if(!isset($per_page) || $per_page == null) $per_page = 1;
+		$per_page = max(1, (int) $per_page);
 		$offsetSelect = ($per_page-1)*$limitrec;
-		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE ='".$module."' LIMIT 1");
+		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE = ? LIMIT 1", array($module));
 		$data = array();
 		$data['langQuery'] = $langQuery;
 		$data['moduleAllowAction'] = $queryModule->row()->ALLOW_ACTION;
 		$data['moduleName'] = $queryModule->row()->NAME_MD;
 		$data['moduleID'] = $queryModule->row()->ID_MODULE;
 		$data['moduleType'] = $queryModule->row()->TYPE_MD;
-		switch($queryModule->row()->TYPE_MD){
+		$filterQr = " WHERE a.ID_MODULE = ? AND a.LANGUAGE = ?";
+		$params = array($module, $langQuery);
+		$nameColumns = array("0" => "NAME_AR", "1" => "NAME_AR", "2" => "NAME_PRJ", "3" => "NAME_IMG", "4" => "NAME_IMG");
+		$type = $queryModule->row()->TYPE_MD;
+		if((string) $searchq !== "" && isset($nameColumns[$type])){
+			$filterQr .= " AND a.".$nameColumns[$type]." LIKE ?";
+			$params[] = '%'.$searchq.'%';
+		}
+		if((string) $groupId !== ""){
+			$filterQr .= " AND a.GROUP_ID = ?";
+			$params[] = (int) $groupId;
+		}
+		$pageParams = array_merge($params, array($offsetSelect, $limitrec));
+		switch($type){
 			case "1":
 			case "0":
-				$filterQr = (isset($searchq) && $searchq != "") ? "  AND a.LANGUAGE = '".$langQuery."'  and NAME_AR like '%".$searchq."%' " : "   AND a.LANGUAGE = '".$langQuery."' ";
-				if(isset($groupId) && $groupId != "") $filterQr = $filterQr." and GROUP_ID = ".$groupId." ";
 				$data['content'] = 'admin/elementarticles';
-				$queryCount = $this->db->query("SELECT count(*) TOTAL_REC FROM hd_articles a WHERE ID_MODULE ='".$module."'".$filterQr);		
+				$queryCount = $this->db->query("SELECT count(*) TOTAL_REC FROM hd_articles a".$filterQr, $params);		
 				$data['viewData'] = array('TOTAL_REC' => $queryCount->row()->TOTAL_REC);
-				$queryArticle = $this->db->query("SELECT a.*, g.NAME_GR FROM hd_articles a left join hd_groups g on a.GROUP_ID = g.ID_GR  WHERE a.ID_MODULE ='".$module."' ".$filterQr." ORDER BY SORT_INDEX, DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT ".$offsetSelect." ,".$limitrec);
+				$queryArticle = $this->db->query("SELECT a.*, g.NAME_GR FROM hd_articles a left join hd_groups g on a.GROUP_ID = g.ID_GR".$filterQr." ORDER BY SORT_INDEX, DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT ?, ?", $pageParams);
 				
 				$data['contentModel'] = $queryArticle->result();
 				break;
 			case "2":				
-				$filterQr = (isset($searchq) && $searchq != "") ? "  AND a.LANGUAGE = '".$langQuery."'  and NAME_PRJ like '%".$searchq."%' " : "   AND a.LANGUAGE = '".$langQuery."' ";
-				if(isset($groupId) && $groupId != "") $filterQr = $filterQr." and GROUP_ID = ".$groupId." ";
 				$data['content'] = 'admin/elementprojects';
-				$queryCount = $this->db->query("SELECT count(*) TOTAL_REC FROM hd_projects a WHERE ID_MODULE ='".$module."'".$filterQr);		
+				$queryCount = $this->db->query("SELECT count(*) TOTAL_REC FROM hd_projects a".$filterQr, $params);		
 				$data['viewData'] = array('TOTAL_REC' => $queryCount->row()->TOTAL_REC);
-				$query = $this->db->query("SELECT a.*, g.NAME_GR FROM hd_projects a left join hd_groups g on a.GROUP_ID = g.ID_GR  WHERE a.ID_MODULE ='".$module."' ".$filterQr." ORDER BY DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT ".$offsetSelect." ,".$limitrec);
+				$query = $this->db->query("SELECT a.*, g.NAME_GR FROM hd_projects a left join hd_groups g on a.GROUP_ID = g.ID_GR".$filterQr." ORDER BY DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT ?, ?", $pageParams);
 				$data['contentModel'] = $query->result();
 				break;
 			case "3":
 			case "4":
-				$filterQr = (isset($searchq) && $searchq != "") ? "  AND a.LANGUAGE = '".$langQuery."'  and NAME_IMG like '%".$searchq."%' " : "  AND a.LANGUAGE = '".$langQuery."'  ";
-				if(isset($groupId) && $groupId != "") $filterQr = $filterQr." and GROUP_ID = ".$groupId." ";
 				$data['content'] = 'admin/elementimages';
-				$queryCount = $this->db->query("SELECT count(*) TOTAL_REC FROM hd_images a WHERE ID_MODULE ='".$module."'".$filterQr);		
+				$queryCount = $this->db->query("SELECT count(*) TOTAL_REC FROM hd_images a".$filterQr, $params);		
 				$data['viewData'] = array('TOTAL_REC' => $queryCount->row()->TOTAL_REC);
-				$query = $this->db->query("SELECT a.*, g.NAME_GR FROM hd_images a left join hd_groups g on a.GROUP_ID = g.ID_GR  WHERE a.ID_MODULE ='".$module."' ".$filterQr." ORDER BY SORT_INDEX LIMIT ".$offsetSelect." ,".$limitrec);
+				$query = $this->db->query("SELECT a.*, g.NAME_GR FROM hd_images a left join hd_groups g on a.GROUP_ID = g.ID_GR".$filterQr." ORDER BY SORT_INDEX LIMIT ?, ?", $pageParams);
 				$data['contentModel'] = $query->result();
 				break;
 			case "5":
@@ -449,7 +503,7 @@ class Admin extends CI_Controller {
 		$this->contentModel->ID_MODULE = $module;
 		$this->contentModel->VISIBLE_AR = true;
 		
-		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE ='".$module."' LIMIT 1");		
+		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE = ? LIMIT 1", array($module));		
 		$data = array();
 		$data['langQuery'] = $langQuery;
 		$data['moduleAllowAction'] = $queryModule->row()->ALLOW_ACTION;
@@ -472,10 +526,10 @@ class Admin extends CI_Controller {
 		$arid = $_GET['arid'];
 		$this->load->model('Article', 'contentModel');
 		$this->contentModel->ID_MODULE = $module;
-		$queryGetArticleItem = $this->db->query("SELECT * FROM hd_articles WHERE ID_AR =".$arid." LIMIT 1");
+		$queryGetArticleItem = $this->db->query("SELECT * FROM hd_articles WHERE ID_AR = ? LIMIT 1", array((int) $arid));
 		$this->contentModel->loadfromquery($queryGetArticleItem->row());
 		
-		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE ='".$module."' LIMIT 1");		
+		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE = ? LIMIT 1", array($module));		
 		$data = array();
 		$data['langQuery'] = $langQuery;
 		$data['moduleAllowAction'] = $queryModule->row()->ALLOW_ACTION;
@@ -514,7 +568,7 @@ class Admin extends CI_Controller {
 			)
 		);
 
-		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE ='".$module."' LIMIT 1");	
+		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE = ? LIMIT 1", array($module));	
 		$this->form_validation->set_rules($config);
 		
 		$this->load->model('Article', 'contentModel');
@@ -565,27 +619,29 @@ class Admin extends CI_Controller {
 
 			if($ACTION_EDIT == "false"){				
 				if($queryModule->row()->TYPE_MD == 0){
-					$querySortIndex = $this->db->query("SELECT MAX(SORT_INDEX) MAX_SORT_INDEX FROM hd_articles a WHERE ID_MODULE ='".$module."' AND a.LANGUAGE = '".$langQuery."' ");
+					$querySortIndex = $this->db->query("SELECT MAX(SORT_INDEX) MAX_SORT_INDEX FROM hd_articles a WHERE ID_MODULE = ? AND a.LANGUAGE = ?", array($module, $langQuery));
 					if($querySortIndex->row()->MAX_SORT_INDEX == null) $this->contentModel->SORT_INDEX = 0;
 					$this->contentModel->SORT_INDEX = ((int)$querySortIndex->row()->MAX_SORT_INDEX)+1;
 				}
 				$this->contentModel->USER_CREATED = $this->session->fullname.'('.$this->session->username.')';
 				$this->contentModel->LANGUAGE = $langQuery;
 				$this->contentModel->insert_entry();
+				$savedId = $this->db->insert_id();
 			}
 			else{
 				$this->contentModel->USER_MODIFIED = $this->session->fullname.'('.$this->session->username.')';
 				$this->contentModel->LANGUAGE = $langQuery;
 				$this->contentModel->update_entry();
+				$savedId = (int)$this->input->post('ID_AR');
 			}
-			redirect('admin/manage/elements-module-'.$module, 'location');
+			$this->redirect_after_save('admin/manage/modifyarticle-module-'.$module.'?arid='.$savedId, 'admin/manage/elements-module-'.$module);
 		}
 	}
 	
 	
 	public function deletearticle($module){
 		$arid = $_GET['arid'];		
-		$fileDetete = $this->db->query("SELECT IMAGE_AR FROM hd_articles WHERE ID_AR =".$arid);
+		$fileDetete = $this->db->query("SELECT IMAGE_AR FROM hd_articles WHERE ID_AR = ?", array((int) $arid));
 		$this->db->where('ID_AR', $arid);
 		$this->db->delete('hd_articles');
 		if($this->db->affected_rows() > 0) {
@@ -599,8 +655,8 @@ class Admin extends CI_Controller {
 	
 	public function tooglevisiblearticle(){
 		$arid = $this->input->post("arid");
-		$visible = $this->input->post("visible");
-		$this->db->query("UPDATE hd_articles SET VISIBLE_AR = ".$visible." WHERE ID_AR = ".$arid);
+		$visible = $this->posted_flag("visible");
+		$this->db->query("UPDATE hd_articles SET VISIBLE_AR = ? WHERE ID_AR = ?", array($visible, (int) $arid));
 		$arr = array();
 		if($this->db->affected_rows() > 0)  $arr['success'] = true;
 		else  $arr['success'] = false;
@@ -612,7 +668,7 @@ class Admin extends CI_Controller {
 	public function tooglepriorityarticle(){
 		$arid = $this->input->post("arid");
 		$priority = $this->input->post("priority");
-		$this->db->query("UPDATE hd_articles SET PRIORITY = ".$priority." WHERE ID_AR = ".$arid);
+		$this->db->query("UPDATE hd_articles SET PRIORITY = ? WHERE ID_AR = ?", array((int) $priority, (int) $arid));
 		$arr = array();
 		if($this->db->affected_rows() > 0)  $arr['success'] = true;
 		else  $arr['success'] = false;
@@ -629,7 +685,7 @@ class Admin extends CI_Controller {
 		$this->db->trans_start();
 		for ($i = 0; $i < count($items); $i++) {			
 			if($items[$i] == "") continue;
-			$this->db->query("UPDATE hd_articles SET SORT_INDEX = ".(($currentpage-1)*20+$i)." WHERE ID_AR = ".$items[$i]);
+			$this->db->query("UPDATE hd_articles SET SORT_INDEX = ? WHERE ID_AR = ?", array((int) (($currentpage-1)*20+$i), (int) $items[$i]));
 		}
 		$this->db->trans_complete();
 		if ($this->db->trans_status() === FALSE)
@@ -652,7 +708,7 @@ class Admin extends CI_Controller {
 		$this->contentModel->VISIBLE_PRJ = true;
 		$this->contentModel->GROUP_ID = $this->session->lastprojectcat;
 		
-		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE ='".$module."' LIMIT 1");		
+		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE = ? LIMIT 1", array($module));		
 		$data = array();
 		$data['langQuery'] = $langQuery;
 		$data['moduleAllowAction'] = $queryModule->row()->ALLOW_ACTION;
@@ -675,10 +731,10 @@ class Admin extends CI_Controller {
 		$id = $_GET['id'];
 		$this->load->model('Project', 'contentModel');
 		$this->contentModel->ID_MODULE = $module;
-		$queryGetArticleItem = $this->db->query("SELECT * FROM hd_projects WHERE ID_PRJ =".$id." LIMIT 1");
+		$queryGetArticleItem = $this->db->query("SELECT * FROM hd_projects WHERE ID_PRJ = ? LIMIT 1", array((int) $id));
 		$this->contentModel->loadfromquery($queryGetArticleItem->row());
 		
-		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE ='".$module."' LIMIT 1");		
+		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE = ? LIMIT 1", array($module));		
 		$data = array();
 		$data['langQuery'] = $langQuery;
 		$data['moduleAllowAction'] = $queryModule->row()->ALLOW_ACTION;
@@ -696,8 +752,8 @@ class Admin extends CI_Controller {
 	
 	public function tooglevisibleproject(){
 		$id = $this->input->post("id");
-		$visible = $this->input->post("visible");
-		$this->db->query("UPDATE hd_projects SET VISIBLE_PRJ = ".$visible." WHERE ID_PRJ = ".$id);
+		$visible = $this->posted_flag("visible");
+		$this->db->query("UPDATE hd_projects SET VISIBLE_PRJ = ? WHERE ID_PRJ = ?", array($visible, (int) $id));
 		$arr = array();
 		if($this->db->affected_rows() > 0)  $arr['success'] = true;
 		else  $arr['success'] = false;
@@ -710,7 +766,7 @@ class Admin extends CI_Controller {
 	public function tooglepriorityproject(){
 		$arid = $this->input->post("arid");
 		$priority = $this->input->post("priority");
-		$this->db->query("UPDATE hd_projects SET PRIORITY = ".$priority." WHERE ID_PRJ = ".$arid);
+		$this->db->query("UPDATE hd_projects SET PRIORITY = ? WHERE ID_PRJ = ?", array((int) $priority, (int) $arid));
 		$arr = array();
 		if($this->db->affected_rows() > 0)  $arr['success'] = true;
 		else  $arr['success'] = false;
@@ -767,7 +823,7 @@ class Admin extends CI_Controller {
 			)
 		);
 
-		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE ='".$module."' LIMIT 1");	
+		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE = ? LIMIT 1", array($module));	
 		$this->form_validation->set_rules($config);
 		
 		$this->load->model('Project', 'contentModel');
@@ -824,13 +880,14 @@ class Admin extends CI_Controller {
 				$this->contentModel->insert_entry();
 				
 				$insert_id = $this->db->insert_id();	
-				redirect('admin/manage/modifyproject-module-'.$module."?id=".$insert_id, 'location');
+				$editUrl = 'admin/manage/modifyproject-module-'.$module."?id=".$insert_id;
+				$this->redirect_after_save($editUrl, $editUrl);
 			}
 			else{
 				$this->contentModel->USER_MODIFIED = $this->session->fullname.'('.$this->session->username.')';
 				$this->contentModel->LANGUAGE = $langQuery;
 				$this->contentModel->update_entry();
-				redirect('admin/manage/elements-module-'.$module, 'location');
+				$this->redirect_after_save('admin/manage/modifyproject-module-'.$module.'?id='.(int)$this->input->post('ID_PRJ'), 'admin/manage/elements-module-'.$module);
 			}
 		}
 	}
@@ -838,8 +895,8 @@ class Admin extends CI_Controller {
 	
 	public function deleteproject($module){
 		$id = $_GET['id'];		
-		$fileDetete = $this->db->query("SELECT IMAGE_PRJ FROM hd_projects WHERE ID_PRJ =".$id);
-		$fileImageListDetete = $this->db->query("SELECT ID, IMAGE_URL FROM hd_images WHERE ID_MODULE ='".$module."_ref_".$id."' AND REF_ID = ".$id." ");
+		$fileDetete = $this->db->query("SELECT IMAGE_PRJ FROM hd_projects WHERE ID_PRJ = ?", array((int) $id));
+		$fileImageListDetete = $this->db->query("SELECT ID, IMAGE_URL FROM hd_images WHERE ID_MODULE = ? AND REF_ID = ?", array($module."_ref_".$id, (int) $id));
 		
 		$this->db->trans_start();
 		$this->db->where('ID_PRJ', $id);
@@ -873,7 +930,7 @@ class Admin extends CI_Controller {
 		$this->contentModel->ID_MODULE = $module;
 		$this->contentModel->VISIBLE_IMG = true;
 		
-		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE ='".$module."' LIMIT 1");		
+		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE = ? LIMIT 1", array($module));		
 		$data = array();
 		$data['langQuery'] = $langQuery;
 		$data['moduleAllowAction'] = $queryModule->row()->ALLOW_ACTION;
@@ -896,10 +953,10 @@ class Admin extends CI_Controller {
 		$id = $_GET['id'];
 		$this->load->model('Image', 'contentModel');
 		$this->contentModel->ID_MODULE = $module;
-		$queryGetArticleItem = $this->db->query("SELECT * FROM hd_images WHERE ID =".$id." LIMIT 1");
+		$queryGetArticleItem = $this->db->query("SELECT * FROM hd_images WHERE ID = ? LIMIT 1", array((int) $id));
 		$this->contentModel->loadfromquery($queryGetArticleItem->row());
 		
-		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE ='".$module."' LIMIT 1");		
+		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE = ? LIMIT 1", array($module));		
 		$data = array();
 		$data['langQuery'] = $langQuery;
 		$data['moduleAllowAction'] = $queryModule->row()->ALLOW_ACTION;
@@ -917,8 +974,8 @@ class Admin extends CI_Controller {
 	
 	public function deleteimage($module){
 		$id = $_GET['id'];
-		$fileDetete = $this->db->query("SELECT IMAGE_URL FROM hd_images WHERE ID =".$id);
-		$fileImageListDetete = $this->db->query("SELECT ID, IMAGE_URL FROM hd_images WHERE ID_MODULE ='".$module."_ref_".$id."' AND REF_ID = ".$id." ");
+		$fileDetete = $this->db->query("SELECT IMAGE_URL FROM hd_images WHERE ID = ?", array((int) $id));
+		$fileImageListDetete = $this->db->query("SELECT ID, IMAGE_URL FROM hd_images WHERE ID_MODULE = ? AND REF_ID = ?", array($module."_ref_".$id, (int) $id));
 		
 		$this->db->trans_start();
 		$this->db->where('ID', $id);
@@ -964,7 +1021,7 @@ class Admin extends CI_Controller {
 			)
 		);
 
-		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE ='".$module."' LIMIT 1");	
+		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE = ? LIMIT 1", array($module));	
 		$this->form_validation->set_rules($config);
 		
 		$this->load->model('Image', 'contentModel');
@@ -1015,7 +1072,8 @@ class Admin extends CI_Controller {
 					$this->contentModel->LANGUAGE = $langQuery;
 					$this->contentModel->insert_entry();	
 					$insert_id = $this->db->insert_id();				
-					redirect('admin/manage/modifyimage-module-'.$module."?id=".$insert_id, 'location');
+					$editUrl = 'admin/manage/modifyimage-module-'.$module."?id=".$insert_id;
+					$this->redirect_after_save($editUrl, $editUrl);
 					return;
 				} catch (Exception $e) {
 					unset($e);
@@ -1028,7 +1086,7 @@ class Admin extends CI_Controller {
 					$this->contentModel->LANGUAGE = $langQuery;
 					$this->contentModel->update_entry();
 				} catch (Exception $e) {}
-				redirect('admin/manage/elements-module-'.$module, 'location');
+				$this->redirect_after_save('admin/manage/modifyimage-module-'.$module.'?id='.(int)$this->input->post('ID'), 'admin/manage/elements-module-'.$module);
 			}
 		}
 	}
@@ -1041,7 +1099,7 @@ class Admin extends CI_Controller {
 		$this->db->trans_start();
 		for ($i = 0; $i < count($items); $i++) {
 			if($items[$i] == "") continue;
-			$this->db->query("UPDATE hd_images SET SORT_INDEX = ".($i+1)." WHERE ID = ".$items[$i]);
+			$this->db->query("UPDATE hd_images SET SORT_INDEX = ? WHERE ID = ?", array((int) ($i+1), (int) $items[$i]));
 		}
 		$this->db->trans_complete();
 		if ($this->db->trans_status() === FALSE)
@@ -1056,8 +1114,8 @@ class Admin extends CI_Controller {
 	
 	public function tooglevisibleimage(){
 		$id = $this->input->post("id");
-		$visible = $this->input->post("visible");
-		$this->db->query("UPDATE hd_images SET VISIBLE_IMG = ".$visible." WHERE ID = ".$id);
+		$visible = $this->posted_flag("visible");
+		$this->db->query("UPDATE hd_images SET VISIBLE_IMG = ? WHERE ID = ?", array($visible, (int) $id));
 		$arr = array();
 		if($this->db->affected_rows() > 0)  $arr['success'] = true;
 		else  $arr['success'] = false;
@@ -1068,32 +1126,47 @@ class Admin extends CI_Controller {
 	
 	
 	
+	// Photos dropped on the gallery of a project or an image. Errors are shown by Dropzone under the photo.
 	public function dropzoneupload($module){
+		$types = array(IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_GIF => 'gif', IMAGETYPE_BMP => 'bmp');
 		$uploadDir = 'imagesUpload/ActivitiesPhotos';
+		$refId = (int) $this->input->get("id");
+		$file = isset($_FILES['file']) ? $_FILES['file'] : NULL;
 		
-		if (!empty($_FILES)) {
-			$tmpFile = $_FILES['file']['tmp_name'];
-			$filename = $uploadDir.'/'.time().'-'. $_FILES['file']['name'];
-			
-			$this->load->model('Image', 'contentModel');
-			$this->contentModel->NAME_IMG = "";
-			$this->contentModel->REF_ID = $this->input->get("id");
-			$this->contentModel->IMAGE_URL = $filename;
-			$this->contentModel->ID_MODULE = $module."_ref_".$this->input->get("id");
-			$this->contentModel->DATE_CREATED = date('Y-m-d H:i:s');
-			$this->contentModel->USER_CREATED = $this->session->fullname.'('.$this->session->username.')';
-			$this->db->insert('hd_images', $this->contentModel);
-			
-			move_uploaded_file($tmpFile, $filename);
-		} 
+		if($refId <= 0 || $file === NULL || is_array($file['name']) || $file['error'] !== UPLOAD_ERR_OK){
+			return $this->upload_error('Không nhận được ảnh. Ảnh có thể quá lớn.');
+		}
+		// The type comes from the content; the name and type sent by the browser are not trusted.
+		$info = @getimagesize($file['tmp_name']);
+		if($info === FALSE || !isset($types[$info[2]])){
+			return $this->upload_error('Chỉ nhận ảnh JPG, PNG, GIF hoặc BMP.');
+		}
 		
+		$name = trim(substr(friendlyName(pathinfo($file['name'], PATHINFO_FILENAME)), 0, 80), '-');
+		$filename = $uploadDir.'/'.uniqid(time().'-').($name !== '' ? '-'.$name : '').'.'.$types[$info[2]];
+		if(!move_uploaded_file($file['tmp_name'], $filename)){
+			return $this->upload_error('Không lưu được ảnh lên máy chủ.');
+		}
 		
+		$this->load->model('Image', 'contentModel');
+		$this->contentModel->NAME_IMG = "";
+		$this->contentModel->REF_ID = $refId;
+		$this->contentModel->IMAGE_URL = $filename;
+		$this->contentModel->ID_MODULE = $module."_ref_".$refId;
+		$this->contentModel->DATE_CREATED = date('Y-m-d H:i:s');
+		$this->contentModel->USER_CREATED = $this->session->fullname.'('.$this->session->username.')';
+		$this->db->insert('hd_images', $this->contentModel);
+	}
+	
+	private function upload_error($message)
+	{
+		$this->output->set_status_header(400)->set_content_type('text/plain', 'utf-8')->set_output($message);
 	}
 	
 	public function deleteimagedetail($module){
 		$id = $_GET['id'];
 		$refid = $_GET['refid'];
-		$fileDetete = $this->db->query("SELECT IMAGE_URL FROM hd_images WHERE ID =".$id);
+		$fileDetete = $this->db->query("SELECT IMAGE_URL FROM hd_images WHERE ID = ?", array((int) $id));
 		$this->db->where('ID', $id);
 		$this->db->delete('hd_images');
 		if($this->db->affected_rows() > 0) {
@@ -1106,7 +1179,7 @@ class Admin extends CI_Controller {
 	public function deleteimageprjdetail($module){
 		$id = $_GET['id'];
 		$refid = $_GET['refid'];
-		$fileDetete = $this->db->query("SELECT IMAGE_URL FROM hd_images WHERE ID =".$id);
+		$fileDetete = $this->db->query("SELECT IMAGE_URL FROM hd_images WHERE ID = ?", array((int) $id));
 		$this->db->where('ID', $id);
 		$this->db->delete('hd_images');
 		if($this->db->affected_rows() > 0) {
@@ -1120,7 +1193,7 @@ class Admin extends CI_Controller {
 	public function listgroups($module){
 		$langQuery = get_cookie("admin-language");
 		
-		$queryGroup = $this->db->query("SELECT * FROM hd_groups WHERE ID_MODULE ='".$module."'  AND LANGUAGE = '".$langQuery."'  ORDER BY SORT_INDEX");
+		$queryGroup = $this->db->query("SELECT * FROM hd_groups WHERE ID_MODULE = ?  AND LANGUAGE = ?  ORDER BY SORT_INDEX", array($module, $langQuery));
 		$this->load->view("listGroup", array("ListGroupModel" => $queryGroup->result(), "moduleListGroup" => $module));
 	}
 	
@@ -1130,7 +1203,7 @@ class Admin extends CI_Controller {
 		$moduleLoad = $this->input->post("moduleLoad");
 		$groupId = $this->input->post("id");
 		if(isset($groupId) && $groupId != ""){
-			$queryGroup = $this->db->query("SELECT * FROM hd_groups WHERE ID_GR ='".$groupId."'");
+			$queryGroup = $this->db->query("SELECT * FROM hd_groups WHERE ID_GR = ?", array($groupId));
 			$dataAddGroup = array(
 				"addGroupAction" => "UPDATE", 
 				"addGroupId" => $groupId ,
@@ -1175,7 +1248,7 @@ class Admin extends CI_Controller {
 			)
 		);
 
-		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE ='".$module."' LIMIT 1");	
+		$queryModule = $this->db->query("SELECT * FROM hd_modules WHERE ID_MODULE = ? LIMIT 1", array($module));	
 		$this->form_validation->set_rules($config);
 		
 		$this->load->model('Group', 'groupModel');
@@ -1197,7 +1270,7 @@ class Admin extends CI_Controller {
 		else
 		{
 			if($ACTION_EDIT == "ADD"){				
-				$querySortIndex = $this->db->query("SELECT MAX(SORT_INDEX) MAX_SORT_INDEX FROM hd_groups WHERE ID_MODULE ='".$module."' AND LANGUAGE = '".$langQuery."' ");
+				$querySortIndex = $this->db->query("SELECT MAX(SORT_INDEX) MAX_SORT_INDEX FROM hd_groups WHERE ID_MODULE = ? AND LANGUAGE = ?", array($module, $langQuery));
 				if($querySortIndex->row()->MAX_SORT_INDEX == null) $this->groupModel->SORT_INDEX = 0;
 				$this->groupModel->SORT_INDEX = ((int)$querySortIndex->row()->MAX_SORT_INDEX)+1;
 				$this->contentModel->LANGUAGE = $langQuery;
@@ -1234,8 +1307,8 @@ class Admin extends CI_Controller {
 	
 	public function tooglevisiblegroup(){
 		$groupId = $this->input->post("groupId");
-		$visible = $this->input->post("visible");
-		$this->db->query("UPDATE hd_groups SET VISIBLE_GR = ".$visible." WHERE ID_GR = ".$groupId);
+		$visible = $this->posted_flag("visible");
+		$this->db->query("UPDATE hd_groups SET VISIBLE_GR = ? WHERE ID_GR = ?", array($visible, (int) $groupId));
 		$arr = array();
 		if($this->db->affected_rows() > 0)  $arr['success'] = true;
 		else  $arr['success'] = false;
@@ -1251,7 +1324,7 @@ class Admin extends CI_Controller {
 		$this->db->trans_start();
 		for ($i = 0; $i < count($items); $i++) {
 			if($items[$i] == "") continue;
-			$this->db->query("UPDATE hd_groups SET SORT_INDEX = ".($i+1)." WHERE ID_GR = ".$items[$i]);
+			$this->db->query("UPDATE hd_groups SET SORT_INDEX = ? WHERE ID_GR = ?", array((int) ($i+1), (int) $items[$i]));
 		}
 		$this->db->trans_complete();
 		if ($this->db->trans_status() === FALSE)

@@ -1,27 +1,49 @@
-version: '3'
-networks:
-  trieutien_network:
-    driver: bridge
+name: trieutien
+
 services:
   trieutien_db:
     container_name: trieutien_db
-    image: mariadb:10.3
-    networks:
-      - trieutien_network
-    ports:
-      - 3306:3306
-    restart: always
+    image: mariadb:10.6
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_general_ci
+    restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: JusteenDH205.123
-  phpfpm:
-    container_name: trieutien_web
-    image: nanoninja/php-fpm
-    networks:
-      - trieutien_network
+      TZ: Asia/Ho_Chi_Minh
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-local_root}
+      MARIADB_DATABASE: tri06113_data
+      MARIADB_USER: trieutien
+      MARIADB_PASSWORD: ${DB_PASSWORD:-local_dev}
     ports:
-      - 3000:3000
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - trieutien_db_data:/var/lib/mysql
+      # Imported only when the data volume is empty (first start).
+      - ./tri06113_data.sql:/docker-entrypoint-initdb.d/01-data.sql:ro
+      - ./docker/02-news.sql:/docker-entrypoint-initdb.d/02-news.sql:ro
+      - ./docker/03-local-admin.sql:/docker-entrypoint-initdb.d/03-local-admin.sql:ro
+      - ./docker/04-contact-columns.sql:/docker-entrypoint-initdb.d/04-contact-columns.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  trieutien_web:
+    container_name: trieutien_web
+    build: .
+    restart: unless-stopped
+    depends_on:
+      trieutien_db:
+        condition: service_healthy
+    environment:
+      # Read by application/config/testing/database.php.
+      DB_HOST: trieutien_db
+      DB_NAME: tri06113_data
+      DB_USER: trieutien
+      DB_PASSWORD: ${DB_PASSWORD:-local_dev}
+    ports:
+      - "127.0.0.1:3000:80"
     volumes:
       - .:/var/www/html
-    command: php -S="0.0.0.0:3000" -t="/var/www/html"
-    links:
-      - trieutien_db
+
+volumes:
+  trieutien_db_data:

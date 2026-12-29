@@ -1,6 +1,6 @@
 <?php 
-	if(get_cookie("language") == "en") { require 'lang-en.php'; $langQuery = 'En-US'; }
-	else { require 'lang-vi.php'; $langQuery = 'Vi-VN'; }
+	if(get_cookie("language") == "en") { require __DIR__.'/lang-en.php'; $langQuery = 'En-US'; }
+	else { require __DIR__.'/lang-vi.php'; $langQuery = 'Vi-VN'; }
 ?>
 
 <section class="content-section">
@@ -40,7 +40,7 @@
 								<span><?php echo $language_dict['categories'] ?></span>
 							</li>
 							<?php 
-								$queryArticlesMd = $this->db->query("SELECT * FROM hd_articles where ID_MODULE ='".$moduleID."' AND LANGUAGE = '".$langQuery."' AND VISIBLE_AR = 1 ORDER BY SORT_INDEX, DATE_MODIFIED DESC, DATE_CREATED DESC ");
+								$queryArticlesMd = $this->db->query("SELECT * FROM hd_articles where ID_MODULE = ? AND LANGUAGE = ? AND VISIBLE_AR = 1 ORDER BY SORT_INDEX, DATE_MODIFIED DESC, DATE_CREATED DESC", array($moduleID, $langQuery));
 								foreach ($queryArticlesMd->result() as $row)
 								{
 							?>
@@ -72,7 +72,7 @@
 						<div class="newslisst" style="background-color: #f3f3f3 !important;">
 							<ul style="list-style: none; padding: 0; margin: 0; padding-top: 0px;">
 								<?php 
-									$queryProject = $this->db->query("SELECT * FROM hd_projects where ID_MODULE ='duan'  AND LANGUAGE = '".$langQuery."'  AND VISIBLE_PRJ = 1 ORDER BY DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT 8 ");
+									$queryProject = $this->db->query("SELECT * FROM hd_projects where ID_MODULE ='duan'  AND LANGUAGE = ?  AND VISIBLE_PRJ = 1 ORDER BY DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT 8", array($langQuery));
 									foreach ($queryProject->result() as $row)
 									{
 								?>
@@ -111,7 +111,7 @@
 						<div class="newslisst" style="background-color: #f3f3f3 !important;">
 							<ul style="list-style: none; padding: 0; margin: 0; padding-top: 0px;">
 								<?php 
-									$queryNews = $this->db->query("SELECT * FROM hd_articles where ID_MODULE ='tintuc'  AND LANGUAGE = '".$langQuery."'  AND ID_AR != ".$articleModel->ID_AR." AND VISIBLE_AR = 1 ORDER BY rand(), DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT 10 ");
+									$queryNews = $this->db->query("SELECT * FROM hd_articles where ID_MODULE ='tintuc'  AND LANGUAGE = ?  AND ID_AR != ? AND VISIBLE_AR = 1 ORDER BY rand(), DATE_MODIFIED DESC, DATE_CREATED DESC LIMIT 10", array($langQuery, (int) $articleModel->ID_AR));
 									foreach ($queryNews->result() as $row)
 									{
 								?>

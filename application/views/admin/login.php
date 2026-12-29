@@ -33,10 +33,8 @@
         <link rel="stylesheet" href="css/themes.css">
         <!-- END Stylesheets -->
 
-        <!-- Modernizr (browser feature detection library) -->
-        <script src="js/vendor/modernizr.min.js"></script>
     </head>
-    <body style="background-color: #3b3b3b;">
+    <body>
        <div id="clouds">
 			<div class="cloud x1"></div>
 			<!-- Time for multiple clouds to dance around -->
@@ -50,124 +48,41 @@
         <!-- Login Full Background -->
         <!-- For best results use an image with a resolution of 1280x1280 pixels (prefer a blurred image for smaller file size) -->
         <img src="img/placeholders/backgrounds/login_full_bg.jpg" alt="Login Full Background" class="full-bg animation-pulseSlow">
-        <!-- END Login Full Background -->
-
-        <!-- Login Container -->
-        <div id="login-container" class="animation-fadeIn">
-            <!-- Login Title -->
-            <div class="login-title ">
-            <table style="width: 100%;">
-            	<tr>
-            		<td>
-            			<img src="img/logo.jpg" class="logo" style="height: 80px;">
-            		</td>
-            		<td>
-            			
-						<h1><strong>TRIỀU TIẾN PORTAL</strong><br>
-						<small>Vui lòng đăng nhập hệ thống</small></h1>
-						
-            		</td>
-            	</tr>
-            </table>
+        <main id="login">
+            <div class="login-head">
+                <img src="img/logo.jpg" alt="Triều Tiến">
+                <h1>Triều Tiến CMS<small>Đăng nhập để quản trị website</small></h1>
             </div>
-            <!-- END Login Title -->
-
-            <!-- Login Block -->
-            <div class="block push-bit">
-                <!-- Login Form -->
-                
-
-                <form action="admin/manage/loginuser-module-user" 
-                      method="post" id="form-login" class="form-horizontal form-bordered form-control-borderless">
-                    <?php if (isset($viewData["Failed"])) { ?>
-						<div class="container-fluid" style="margin-bottom: 0; margin-top: 10px; padding-left: 20px; padding-right: 20px;">
-							<div class="alert alert-danger alert-dismissable" style="margin-bottom: 0;">
-								<button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
-								<div>
-									<?php echo $viewData["Failed"]; ?>
-								</div>
-							</div>
-						</div>
-					<?php } ?>
-                    <div class="form-group">
-                        <div class="col-xs-12">
-                            <div class="input-group">
-                                <span class="input-group-addon"><i class="gi gi-user"></i></span>
-                                <input type="text" name="username" class="form-control input-lg" placeholder="Tên đăng nhập">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <div class="col-xs-12">
-                            <div class="input-group">
-                                <span class="input-group-addon"><i class="gi gi-asterisk"></i></span>
-                                <input type="password" name="password" class="form-control input-lg" 
-                                	placeholder="Mật khẩu" autocomplete="new-password">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="form-group form-actions">
-                        
-                        <div class="col-xs-12 text-right">
-                            <button type="submit" class="btn btn-block btn-primary btn-lg"><i class="fa fa-key"></i> &nbsp;&nbsp;Đăng nhập hệ thống</button>
-                        </div>
-                    </div>
-                </form>
-                <!-- END Login Form -->
-            </div>
-            <!-- END Login Block -->
-        </div>
-        <!-- END Login Container -->
+            <form action="admin/manage/loginuser-module-user" method="post" id="form-login">
+                <?php if (isset($viewData["Failed"])) { ?>
+                    <p class="login-error" role="alert"><?php echo $viewData["Failed"]; ?></p>
+                <?php } ?>
+                <label for="username">Tên đăng nhập</label>
+                <input type="text" id="username" name="username" autocomplete="username" autofocus>
+                <label for="password">Mật khẩu</label>
+                <input type="password" id="password" name="password" autocomplete="current-password">
+                <button type="submit">Đăng nhập</button>
+            </form>
+        </main>
         <style>
-            #login-container .login-title {
-                padding: 20px 10px;
-                background: #c33131;
-            }
+            body{ position:relative; overflow-x:hidden; min-height:100vh; margin:0; display:grid; place-items:center; padding:24px; background:#3b3b3b; color:#1f2733; font:15px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+            #login{ position:relative; z-index:1; width:100%; max-width:400px; background:#fff; border-radius:10px; overflow:hidden; }
+            .login-head{ display:flex; align-items:center; gap:16px; padding:24px 28px; border-bottom:3px solid #c12f32; }
+            .login-head img{ height:56px; border-radius:6px; }
+            .login-head h1{ margin:0; font-size:20px; font-weight:600; }
+            .login-head small{ display:block; margin-top:4px; color:#667085; font-size:14px; font-weight:400; }
+            #form-login{ padding:24px 28px 28px; margin:0; }
+            #form-login label{ display:block; margin:0 0 6px; font-weight:600; }
+            #form-login input{ width:100%; height:44px; margin-bottom:18px; padding:0 12px; border:1px solid #cbd2dc; border-radius:6px; font-size:16px; }
+            #form-login input:focus{ outline:0; border-color:#1f5fae; box-shadow:0 0 0 3px rgba(31,95,174,.18); }
+            #form-login button{ width:100%; height:46px; border:0; border-radius:6px; background:#1f5fae; color:#fff; font-size:16px; font-weight:600; }
+            #form-login button:hover{ background:#184b8a; }
+            #form-login button:focus-visible{ outline:3px solid rgba(31,95,174,.4); outline-offset:2px; }
+            .login-error{ padding:10px 14px; margin:0 0 18px; border-radius:6px; background:#fdf0f0; color:#8d1f22; }
 
-            .input-group-addon {
-                background-color: #a4a4a4;
-                border-width: 2px;
-                border-color: #a4a4a4;
-                color: #fff;
-                padding: 13px 5px !important;
-            }
-
-            .btn-info:hover, .btn-info:hover, .btn-info:active:hover, .btn-info, .btn-info, .btn-info:hover, .btn-info:active:hover, .btn-info:focus, .btn-info.focus, .btn-info:active, .btn-info:active:hover, .btn-info:active:focus, .btn-info.active, .btn-info.active:hover, .btn-info.active:focus, .open .btn-info.dropdown-toggle, .open .btn-info.dropdown-toggle:hover, .open .btn-info.dropdown-toggle:focus, .open .btn-info.dropdown-toggle.focus, .btn-primary, .btn-primary:hover, .btn-primary:active:hover, .btn-primary:focus, .btn-primary.focus, .btn-primary:active, .btn-primary:active:hover, .btn-primary:active:focus, .btn-primary.active, .btn-primary.active:hover, .btn-primary.active:focus, .open .btn-primary.dropdown-toggle, .open .btn-primary.dropdown-toggle:hover, .open .btn-primary.dropdown-toggle:focus, .open .btn-primary.dropdown-toggle.focus, .btn-success, .btn-success:hover, .btn-success:active:hover, .btn-success:focus, .btn-success.focus, .btn-success:active, .btn-success:active:hover, .btn-success:active:focus, .btn-success.active, .btn-success.active:hover, .btn-success.active:focus, .open .btn-success.dropdown-toggle, .open .btn-success.dropdown-toggle:hover, .open .btn-success.dropdown-toggle:focus, .open .btn-success.dropdown-toggle.focus
-            {
-                background-color: #c33131;
-                border-color: #c33131;
-                color: #ffffff;
-            }
-			
-			.input-group .form-control {
-				padding: 22px 8px;
-				background-color: #eaeaea;
-				font-size: 14px;
-				font-weight: bold;
-				color: #808080;
-			}
-			
-			@media (max-width: 767px){
-				#login-container, #login-alt-container {
-					position: absolute;
-					width: 90%;
-					top: 25px;
-					left: 50%;
-					margin-left: -45%;
-					z-index: 1000;
-				}
-				
-				#login-container .login-title h1, #login-alt-container h1 {
-					font-size: 20px;
-					color: #ffffff;
-				}
-			}
-			
-			body {
-				/*To hide the horizontal scroller appearing during the animation*/
-				overflow: hidden;
-			}
-
+            /* Original moving-cloud background, behind the form */
+            #clouds{ position:fixed; top:0; left:0; right:0; bottom:0; overflow:hidden; }
+            @media (prefers-reduced-motion: reduce){ .cloud{ animation:none !important; } }
 			#clouds{
 				padding: 100px 0;
 			}
@@ -285,11 +200,9 @@
 			}
         </style>
 
-        <!-- jQuery, Bootstrap.js, jQuery plugins and Custom JS code -->
-        <script src="js/vendor/jquery.min.js"></script>
-        <script src="js/vendor/bootstrap.min.js"></script>
+        <script src="js/jquery-1.10.2.min.js"></script>
+        <script src="js/bootstrap.min.js"></script>
         <script src="js/plugins.js"></script>
-        <script src="js/app.js"></script>
         <script>
 			
 			function getPathFromUrl() {

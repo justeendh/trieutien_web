@@ -1,8 +1,8 @@
 <?php
     defined( 'BASEPATH' )OR exit( 'No direct script access allowed' );
     
-    if(get_cookie("admin-language") == "En-US") { require 'lang-en.php'; }
-    else { require 'lang-vi.php'; }
+    if(get_cookie("admin-language") == "En-US") { require __DIR__.'/lang-en.php'; }
+    else { require __DIR__.'/lang-vi.php'; }
     $langQuery = get_cookie("admin-language"); 
 ?>
 
@@ -34,11 +34,14 @@
     <!-- END Stylesheets -->
     <!-- Modernizr (browser feature detection library) -->
     <link rel="stylesheet" href="css/bootstrap-dialog.min.css" />
+    <link rel="stylesheet" href="css/admin-modern.css?v=<?php echo filemtime(FCPATH.'css/admin-modern.css'); ?>">
     <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/modernizr/2.8.3/modernizr.min.js"></script>
 
 
     <!-- jQuery, Bootstrap.js, jQuery plugins and Custom JS code -->
     <script src="js/jquery-1.10.2.js"></script>
+    <meta name="csrf-token" content="<?php echo $this->session->csrf_token; ?>">
+    <script src="js/admin-csrf.js?v=<?php echo filemtime(FCPATH.'js/admin-csrf.js'); ?>"></script>
     <script src="js/popper.js"></script>
     <script type="text/javascript" src="js/bootstrap.min.js"></script>
     <script type="text/javascript" src="js/bootstrap-dialog.min.js"></script>
@@ -48,6 +51,7 @@
     <script type="text/javascript" src="js/ckeditor/ckeditor.js"></script>
     <script type="text/javascript" src="js/ckfinder/ckfinder.js"></script>
     <script type="text/javascript" src="js/plugins.js"></script>
+    <script>if(window.Dropzone) Dropzone.autoDiscover = false; // plugins.js bundles its own copy</script>
     <script type="text/javascript" src="js/app.js"></script>
     
     
@@ -59,6 +63,7 @@
 
     
     <script src="js/ModuleViewJs.js"></script>
+    <script>Dropzone.autoDiscover = false;</script>
 </head>
 <body>
     <div id="page-wrapper">
@@ -113,14 +118,14 @@
                         <ul class="sidebar-nav">
                             
                             <li>
-                                <a href="admin">
+                                <a href="admin"<?php if($content == 'admin/home') echo ' class="active"'; ?>>
                                     <i class="gi gi-home sidebar-nav-icon"></i>
                                     <span class="sidebar-nav-mini-hide">Dashboard</span>
                                 </a>
                             </li>
                             <?php if($this->session->isadmin == true) { ?>
                             <li>
-                                <a href="admin/manage/listuser-module-user">
+                                <a href="admin/manage/listuser-module-user"<?php if(in_array($content, array('admin/listuser', 'admin/edituser'))) echo ' class="active"'; ?>>
                                     <i class="gi gi-user sidebar-nav-icon"></i>
                                     <span class="sidebar-nav-mini-hide">Quản lý người dùng</span>
                                 </a>
@@ -132,13 +137,18 @@
                                 <span class="sidebar-header-title">Quản trị nội dung</span>
                             </li>
                             <?php 
+								$moduleIcons = array(
+									'gioithieu' => 'fa-info-circle', 'dichvucongty' => 'fa-wrench', 'hosonangluc' => 'fa-book',
+									'duan' => 'fa-building-o', 'hinhanh' => 'fa-picture-o', 'doitac' => 'fa-handshake-o',
+									'homeslide' => 'fa-desktop', 'tintuc' => 'fa-newspaper-o', 'tuyendung' => 'fa-users'
+								);
 								$query = $this->db->query("SELECT * FROM hd_modules ORDER BY SORT_INDEX ASC");
 								foreach ($query->result() as $row)
 								{
 								?>
 									<li>
-                                        <a href="admin/manage/elements-module-<?php echo $row->ID_MODULE; ?>">
-                                            <i class="fa fa-list sidebar-nav-icon"></i>
+                                        <a href="admin/manage/elements-module-<?php echo $row->ID_MODULE; ?>"<?php if(isset($moduleID) && $moduleID == $row->ID_MODULE) echo ' class="active"'; ?>>
+                                            <i class="fa <?php echo isset($moduleIcons[$row->ID_MODULE]) ? $moduleIcons[$row->ID_MODULE] : 'fa-list'; ?> sidebar-nav-icon"></i>
                                             <span class="sidebar-nav-mini-hide">
                                                 <?php 
                                                     if(get_cookie("admin-language") == "En-US") echo $row->En_US; 
@@ -155,13 +165,13 @@
                                 <span class="sidebar-header-title">Khác</span>
                             </li>
                             <li>
-                                <a href="admin/manage/infomations-module-info">
-                                    <i class="fa fa-envelope-o sidebar-nav-icon"></i>
+                                <a href="admin/manage/infomations-module-info"<?php if($content == 'admin/infomations') echo ' class="active"'; ?>>
+                                    <i class="fa fa-cog sidebar-nav-icon"></i>
                                     <span class="sidebar-nav-mini-hide">Thông tin chung</span>
                                 </a>
                             </li>
                             <li>
-                                <a href="admin/manage/customcontact-module-contact">
+                                <a href="admin/manage/customcontact-module-contact"<?php if($content == 'admin/customcontact') echo ' class="active"'; ?>>
                                     <i class="fa fa-envelope-o sidebar-nav-icon"></i>
                                     <span class="sidebar-nav-mini-hide">Liên hệ/góp ý</span>
                                 </a>
@@ -203,7 +213,7 @@
                     <ul class="nav navbar-nav-custom pull-right">
                         <li class="dropdown">
                             <a href="javascript:void(0)" class="dropdown-toggle" data-toggle="dropdown">
-                                <strong style="font-size: 2rem;"><?php echo get_cookie("admin-language") == "Vi-VN" ? "Tiếng Việt" : "Tiếng Anh" ?></strong>
+                                <strong><?php echo get_cookie("admin-language") == "Vi-VN" ? "Tiếng Việt" : "Tiếng Anh" ?></strong>
                             </a>
                             <ul class="dropdown-menu dropdown-custom dropdown-menu-right" style="left: auto; right: 0;">
                                 <li>
@@ -291,7 +301,7 @@
 							<div class="form-group form-actions">
 								<div class="col-xs-12 text-right">
 									<button type="button" class="btn btn-lg btn-danger" data-dismiss="modal">Đóng</button>
-									<button type="submit" class="btn btn-lg btn-primary"  onClick="return confirm('Xác nhận xoá bản ghi này ?');" >Lưu lại</button>
+									<button type="submit" class="btn btn-lg btn-primary"  onClick="return confirm('Xác nhận đổi mật khẩu ?');" >Lưu lại</button>
 								</div>
 							</div>
 						</form>
@@ -451,5 +461,13 @@
 		
         
     </script>
+    <script src="js/admin-edit.js?v=<?php echo filemtime(FCPATH.'js/admin-edit.js'); ?>"></script>
+    <?php
+		$flash = array('success' => $this->session->flashdata('admin_success'), 'danger' => $this->session->flashdata('admin_error'));
+		foreach($flash as $type => $message) { if($message != "") { ?>
+    <script>
+        $.bootstrapGrowl(<?php echo json_encode(html_escape($message)); ?>, { type: '<?php echo $type; ?>', delay: 3000, allow_dismiss: true, offset: { from: 'bottom', amount: 24 }, align: 'right' });
+    </script>
+    <?php } } ?>
 </body>
 </html>

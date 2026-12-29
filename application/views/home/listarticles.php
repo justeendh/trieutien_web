@@ -1,6 +1,6 @@
 <?php 
-	if(get_cookie("language") == "en") { require 'lang-en.php'; $langQuery = 'En-US'; }
-	else { require 'lang-vi.php'; $langQuery = 'Vi-VN'; }
+	if(get_cookie("language") == "en") { require __DIR__.'/lang-en.php'; $langQuery = 'En-US'; }
+	else { require __DIR__.'/lang-vi.php'; $langQuery = 'Vi-VN'; }
 ?>
 
 <style>
@@ -104,6 +104,12 @@
 					<h4><?php echo $language_dict['no_data'] ?></h4>
 				</div>
 			<?php } ?>
+			<?php
+				if($langQuery == 'Vi-VN' && $moduleID == 'tintuc') {
+					$this->load->library('newsfeed');
+					if(get_instance()->newsfeed->enabled()) $this->load->view('home/newsfeed', array('feedLimit' => 24));
+				}
+			?>
 		</div>
 	</div>
 

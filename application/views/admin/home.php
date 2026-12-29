@@ -1,6 +1,6 @@
 <?php
-    if(get_cookie("admin-language") == "En-US") { require 'lang-en.php'; }
-    else { require 'lang-vi.php'; }
+    if(get_cookie("admin-language") == "En-US") { require __DIR__.'/lang-en.php'; }
+    else { require __DIR__.'/lang-vi.php'; }
     $langQuery = get_cookie("admin-language"); 
 ?>
 
